@@ -9,6 +9,10 @@ the real model still gives the recorded replies, which is the drift the nightly 
 
 Re-record after changing a model, its prompt or the photos. `drift` exits 1 and lists each reply
 that changed. Both need the `vlm` group and run the model on whatever device it finds.
+
+Some CPU types give a slightly different reply even on the pinned AVX2 path (#203). A reply's
+optional `variants` list holds those known alternatives: drift accepts them, replay uses `reply`.
+Recording writes no variants, so add them back by hand after a re-record.
 """
 
 import hashlib
@@ -60,16 +64,20 @@ def replayer(cassette: Cassette) -> Callable[[bytes], str]:
 
 
 def drift(old: Cassette, new: Cassette) -> list[str]:
-    """A line for each photo whose reply differs between the two cassettes."""
+    """A line for each photo whose new reply is neither the recorded reply nor a known variant."""
     before, after = old["replies"], new["replies"]
 
     def said(replies: dict[str, Any], photo: str) -> str:
         return repr(replies[photo]["reply"]) if photo in replies else "no reply"
 
+    def known(photo: str) -> set[str]:
+        entry = before.get(photo, {})
+        return {said(before, photo), *map(repr, entry.get("variants", []))}
+
     return [
         f"{photo}: {said(before, photo)} -> {said(after, photo)}"
         for photo in sorted(before.keys() | after.keys())
-        if said(before, photo) != said(after, photo)
+        if said(after, photo) not in known(photo)
     ]
 
 

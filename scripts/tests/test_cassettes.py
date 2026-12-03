@@ -79,6 +79,15 @@ def test_drift_lists_changed_new_and_missing_replies() -> None:
     assert drift(old, old) == []
 
 
+def test_drift_accepts_a_known_variant_reply_from_another_cpu_type() -> None:
+    old = {"replies": {"cup.jpg": {"reply": "a cup", "variants": ["a mug"]}}}
+
+    assert drift(old, {"replies": {"cup.jpg": {"reply": "a mug"}}}) == []
+    assert drift(old, {"replies": {"cup.jpg": {"reply": "a bowl"}}}) == [
+        "cup.jpg: 'a cup' -> 'a bowl'"
+    ]
+
+
 def test_record_writes_the_cassette_the_brain_tests_read(
     folders: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
